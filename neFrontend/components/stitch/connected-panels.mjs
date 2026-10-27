@@ -64,8 +64,8 @@ function renderTargetStatus(host,remote,mode) {
   const start=button('Create a learning plan',()=>navigate(mode()==='study'?'/study/new':'/assessment'));start.className='target-primary';empty.append(start);host.append(empty);return;
  }
  const now=Date.now()/1000;
- const status=index=>{const item=learning.progress[index];if(item.needs_repair)return ['practice','Needs practice'];if(item.review_at&&item.review_at<=now)return ['review','Review due'];if(['demonstrated','rechecked'].includes(item.status))return ['understood','Understood'];if(item.status==='introduced')return ['progress','In progress'];return ['new','Not started'];};
- const understood=learning.progress.filter(item=>['demonstrated','rechecked'].includes(item.status)&&!item.needs_repair).length;
+ const status=index=>{const item=learning.progress?.[index]||{status:'new'};if(item.needs_repair)return ['practice','Needs practice'];if(item.review_at&&item.review_at<=now)return ['review','Review due'];if(['demonstrated','rechecked'].includes(item.status))return ['understood','Understood'];if(item.status==='introduced')return ['progress','In progress'];return ['new','Not started'];};
+ const understood=(learning.progress||[]).filter(item=>['demonstrated','rechecked'].includes(item.status)&&!item.needs_repair).length;
  const overview=node('section','','target-overview');overview.setAttribute('aria-label','Learning progress');
  overview.append(node('p',learning.demo?'Reviewed lesson':'Current target','target-kicker'),node('h2',learning.goal||course.title));
  if(learning.target)overview.append(node('p',learning.target,'target-outcome'));
@@ -74,7 +74,7 @@ function renderTargetStatus(host,remote,mode) {
  overview.append(node('p','Based on your independent answers.','target-progress-note'));
  const facts=node('dl','','target-facts');for(const [label,value] of [['Saved attempts',learning.attempt_count],['Study time left',learning.remaining_minutes+' min']]){const item=node('div');item.append(node('dt',label),node('dd',String(value)));facts.append(item);}overview.append(facts);host.append(overview);
  const current=learning.task?.concept??learning.ranked_topics?.[0]?.concept;
- const allUnderstood=understood===course.concepts.length&&!learning.progress.some(item=>item.needs_repair||(item.review_at&&item.review_at<=now));
+ const allUnderstood=understood===course.concepts.length&&!(learning.progress||[]).some(item=>item.needs_repair||(item.review_at&&item.review_at<=now));
  const exhausted=learning.remaining_minutes<=0,resting=allUnderstood&&!learning.task;
  const next=node('section','','target-next');next.append(node('p','Next step','target-kicker'));
  next.append(node('h2',exhausted?'Set more study time':resting?"You’re up to date":course.concepts[current]?.title||'Continue your learning'));
@@ -162,7 +162,7 @@ export function renderConnectedPanels({root,remote,mode,workspace,persist}) {
  }
  if(['/plan','/approach'].includes(page)&&remote.learning?.course){
   const learning=remote.learning,topics=section(host,['/plan','/approach'].includes(page)?'Your source-backed study sequence':'Your source-backed concepts');
-  for(const [index,concept] of learning.course.concepts.entries()){const item=node('details');item.append(node('summary',concept.title+' · '+learning.progress[index].status),node('p','Prerequisites: '+(concept.prerequisites.map(i=>learning.course.concepts[i].title).join(', ')||'None')));
+  for(const [index,concept] of learning.course.concepts.entries()){const item=node('details');const pStatus=(learning.progress?.[index]?.status)||'new';item.append(node('summary',concept.title+' · '+pStatus),node('p','Prerequisites: '+(concept.prerequisites.map(i=>learning.course.concepts[i].title).join(', ')||'None')));
    if(learning.task?.concept===index&&learning.task.show_lesson)item.append(node('p',concept.explanation));
    const entry=learning.ranked_topics.find(t=>t.concept===index);if(entry)item.append(node('p',`${entry.minutes} estimated minutes · ${entry.reason}`),action('Study this concept next',async()=>{await remote.post(`/sessions/${learning.id}/plan`,{preferred_concept:index},learning.revision);await remote.refreshLearning();}));topics.append(item);
   }

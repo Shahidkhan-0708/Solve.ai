@@ -292,8 +292,18 @@ def save(state, owner, operation=None):
                 db.execute("INSERT INTO sessions(id,owner,state,updated,revision) VALUES(?,?,?,?,?)",
                            (state["id"], owner, json.dumps(saved), saved["updated"], saved["revision"]))
                 db.execute("INSERT OR IGNORE INTO principals(owner,id) VALUES(?,?)", (owner, secrets.token_hex(16)))
-            except sqlite3.IntegrityError:
-                raise HTTPException(409, "This session already exists. Reload saved work.")
+            except Exception as exc:
+                is_integrity = isinstance(exc, sqlite3.IntegrityError)
+                if not is_integrity:
+                    try:
+                        import psycopg
+                        if isinstance(exc, psycopg.IntegrityError):
+                            is_integrity = True
+                    except ImportError:
+                        pass
+                if is_integrity or "unique" in str(exc).lower() or "duplicate" in str(exc).lower():
+                    raise HTTPException(409, "This session already exists. Reload saved work.")
+                raise
         if operation:
             persistence.record_operation(db, state["id"], owner, *operation)
         db.commit()

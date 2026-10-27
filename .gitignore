@@ -13,3 +13,6 @@ playwright-report/
 tmp/
 *.tsbuildinfo
 .gstack/
+
+.vercel
+.env*

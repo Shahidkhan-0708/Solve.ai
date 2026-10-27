@@ -392,12 +392,12 @@ def install(api):
                 has_video = video_count > 0
                 has_mermaid = False
                 mermaid_count = 0
-                for concept in state.get('course', {}).get('concepts', []):
+                for concept in (state.get('course') or {}).get('concepts', []):
                     if re.search(r'```(?:mermaid|mmd|diagram)|(?:^|\n)\s*(?:graph|flowchart|sequenceDiagram|stateDiagram|classDiagram|erDiagram)\b', concept.get('explanation', '') or ''):
                         has_mermaid = True
                         mermaid_count += 1
                 for attempt in state.get('attempts', []):
-                    txt = (attempt.get('prompt', '') or '') + ' ' + (attempt.get('answer', '') or '') + ' ' + (attempt.get('feedback', {}).get('explanation', '') or '')
+                    txt = (attempt.get('prompt', '') or '') + ' ' + (attempt.get('answer', '') or '') + ' ' + ((attempt.get('feedback') or {}).get('explanation', '') or '')
                     if re.search(r'```(?:mermaid|mmd|diagram)|(?:^|\n)\s*(?:graph|flowchart|sequenceDiagram|stateDiagram|classDiagram|erDiagram)\b', txt):
                         has_mermaid = True
                         mermaid_count += 1

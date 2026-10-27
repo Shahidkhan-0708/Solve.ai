@@ -52,6 +52,21 @@ def translate_query(sql: str) -> str:
     result = re.sub(r'lower\s*\(\s*hex\s*\(\s*randomblob\s*\(\s*\d+\s*\)\s*\)\s*\)',
                     "md5(random()::text || clock_timestamp()::text)", result, flags=re.IGNORECASE)
 
+    # INTEGER PRIMARY KEY AUTOINCREMENT -> SERIAL PRIMARY KEY
+    result = re.sub(r'\bINTEGER\s+PRIMARY\s+KEY\s+AUTOINCREMENT\b', 'SERIAL PRIMARY KEY', result, flags=re.IGNORECASE)
+    result = re.sub(r'\bAUTOINCREMENT\b', '', result, flags=re.IGNORECASE)
+
+    # Fix ambiguous column reference in quota increment
+    result = re.sub(r'\bDO\s+UPDATE\s+SET\s+count\s*=\s*count\s*\+\s*1\b',
+                    'DO UPDATE SET count=quota.count+1', result, flags=re.IGNORECASE)
+
+    # Cast integer literal in coalesce(json_extract(...), 0) to text so Postgres COALESCE typecheck succeeds
+    result = re.sub(r'coalesce\s*\(\s*(json_extract\s*\([^)]+\))\s*,\s*(\d+)\s*\)',
+                    r"coalesce(\1, '\2')", result, flags=re.IGNORECASE)
+
+    # Allow untyped NULL parameter checks like (%s IS NULL) in Postgres
+    result = re.sub(r'\(\s*%s\s+IS\s+NULL\b', '(%s::text IS NULL', result, flags=re.IGNORECASE)
+
     return result
 
 
@@ -164,6 +179,24 @@ def init_postgres(conn_wrapper: PGConnectionWrapper):
     $$ LANGUAGE plpgsql IMMUTABLE;
     """)
 
+    # json_each helper for PostgreSQL (handles both JSON arrays and objects)
+    cur.execute("""
+    CREATE OR REPLACE FUNCTION json_each(val TEXT)
+    RETURNS TABLE(key TEXT, value TEXT) AS $$
+    BEGIN
+        IF val IS NULL OR val = '' THEN RETURN; END IF;
+        IF jsonb_typeof(val::jsonb) = 'array' THEN
+            RETURN QUERY SELECT (ordinality - 1)::text, elem::text
+            FROM jsonb_array_elements(val::jsonb) WITH ORDINALITY AS t(elem, ordinality);
+        ELSIF jsonb_typeof(val::jsonb) = 'object' THEN
+            RETURN QUERY SELECT j.key::text, j.value::text FROM jsonb_each(val::jsonb) j;
+        END IF;
+    EXCEPTION WHEN OTHERS THEN
+        RETURN;
+    END;
+    $$ LANGUAGE plpgsql IMMUTABLE;
+    """)
+
     # Core tables
     cur.execute("""
     CREATE TABLE IF NOT EXISTS sessions (
@@ -237,10 +270,12 @@ def init_postgres(conn_wrapper: PGConnectionWrapper):
     );
     CREATE INDEX IF NOT EXISTS idx_conversations_owner ON conversations(owner);
 
+    CREATE SEQUENCE IF NOT EXISTS messages_seq_seq;
+
     CREATE TABLE IF NOT EXISTS messages (
         id TEXT PRIMARY KEY,
         conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
-        seq INTEGER NOT NULL,
+        seq INTEGER NOT NULL DEFAULT nextval('messages_seq_seq'),
         role TEXT NOT NULL,
         text TEXT NOT NULL,
         status TEXT NOT NULL,
@@ -252,6 +287,7 @@ def init_postgres(conn_wrapper: PGConnectionWrapper):
         UNIQUE(conversation_id, operation_id, role)
     );
     CREATE INDEX IF NOT EXISTS idx_messages_thread ON messages(conversation_id, seq);
+    ALTER TABLE messages ALTER COLUMN seq SET DEFAULT nextval('messages_seq_seq');
 
     CREATE TABLE IF NOT EXISTS records (
         kind TEXT NOT NULL,

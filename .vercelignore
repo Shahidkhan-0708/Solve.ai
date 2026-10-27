@@ -1,0 +1,11 @@
+.venv/
+.venv*/
+tmp/
+test-results/
+.pytest_cache/
+/image*.png
+*.pdf
+researchingoogle.txt
+backend/data/
+node_modules/
+.next/
