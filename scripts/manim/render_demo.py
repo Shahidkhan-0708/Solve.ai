@@ -142,7 +142,9 @@ def render():
                           "still": f"/lessons/recursion-v1/{stem}.png"})
         assert len(clips) == [3, 3, 4][concept], "Animation must match reviewed lesson steps"
         manifest.append(clips)
-    (ROOT / "app" / "demo-animation.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    output_path = ROOT / "docs" / "demo-animation.json"
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(manifest, indent=2) + "\n")
     print(f"Rendered {sum(map(len, manifest))} checked clips to {OUTPUT}")
 
 

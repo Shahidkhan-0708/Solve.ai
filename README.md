@@ -78,7 +78,7 @@ To regenerate assets on Windows (Python 3.12):
     tmp/manim-env/Scripts/python.exe -m pip install -r scripts/manim/requirements.txt
     tmp/manim-env/Scripts/python.exe scripts/manim/render_demo.py
 
-On macOS/Linux use `python3 -m venv tmp/manim-env` and `tmp/manim-env/bin/python` instead. Install Arial or change the scene font to an installed font. Manim 0.19.0 is pinned for this renderer. It uses Pango text, so these scenes need no LaTeX installation. The renderer checks clip counts, decodability, and dimensions before writing `app/demo-animation.json`; intermediates and Manim's cache stay in ignored `tmp/manim-media`.
+On macOS/Linux use `python3 -m venv tmp/manim-env` and `tmp/manim-env/bin/python` instead. Install Arial or change the scene font to an installed font. Manim 0.19.0 is pinned for this renderer. It uses Pango text, so these scenes need no LaTeX installation. The renderer checks clip counts, decodability, and dimensions before writing `docs/demo-animation.json`; intermediates and Manim's cache stay in ignored `tmp/manim-media`.
 
 ## Enable live AI and search
 
@@ -88,7 +88,7 @@ Live sessions send selected source passages and submitted answers to Google Gemi
 
 Resource discovery uses the configured Gemini API with Google Search grounding. Only returned web-source metadata is shown as search results. Without a key or when grounding is unavailable, it provides clearly labelled Google/YouTube search links. Results are not ingested until the learner verifies fit and adds the relevant URL or text. Dynamic/login-required pages fall back to copying permitted text.
 
-No API keys are sent to the browser. The live flow has been verified with Gemini 3.1 Flash-Lite on the original recursion notes and a draft fractions source pack. It checks generation, exact source quotes, instruction-only answers, reference grading, and teach-back before independent practice. These integration checks do not replace subject review or a learner pilot. After configuring the key, run `.venv/bin/python scripts/check-live.py` (or the WSL equivalent). This makes paid provider calls using an isolated temporary database and checks generation, quotations, an instruction-only answer, reference grading, and fresh practice. Without a key it exits with NOT RUN, not a passing result.
+No API keys are sent to the browser. The live flow has been verified with Gemini 3.1 Flash-Lite on the original recursion notes and a draft fractions source pack. It checks generation, exact source quotes, instruction-only answers, reference grading, and teach-back before independent practice. These integration checks do not replace subject review or a learner pilot. After configuring the key, run `.venv/bin/python scripts/check-live.py` (or the WSL equivalent). This makes provider calls (free-tier quota applies if using a free key) using an isolated temporary database and checks generation, quotations, an instruction-only answer, reference grading, and fresh practice. Without a key it exits with NOT RUN, not a passing result.
 
 ## Supported material and boundaries
 
@@ -146,7 +146,7 @@ Dockerfile, backend/Dockerfile and compose.yaml package the two services, keep t
 
 The web port binds only to the host loopback interface. For a public pilot, place an HTTPS reverse proxy in front, set SOLVE_ORIGIN to that exact HTTPS origin and SECURE_COOKIES=true, and configure provider keys through the deployment environment. API_URL is compiled into the frontend rewrite; rebuild when changing it.
 
-Container configuration is provided; container execution and a public deployment require Docker/hosting access. No production deployment has been performed.
+A hosted deployment of the neFrontend app runs at https://solve-ai-two.vercel.app/chat (Vercel, git-linked to main). It serves the reviewed recursion demo and the /api routes; live AI answers require GROQ_API_KEY (and optionally GEMINI_API_KEY) in the deployment environment — check GET /api/health, ai_configured reports whether a key is set. Container configuration is also provided for self-hosting with the FastAPI backend.
 
 ## Pilot and demo
 
